@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咒術結印：迎擊咒靈</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Noto Sans TC", system-ui, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #24143d 0%, #0d0b14 70%);
+      color: #f5f3ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 940px;
+      background: rgba(20, 16, 36, 0.92);
+      border: 2px solid #7c3aed;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .title { font-size: 1.35rem; font-weight: 800; color: #e9d5ff; }
+    .privacy {
+      font-size: 0.82rem;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .hud div {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #4c1d95;
+      background: #090711;
+    }
+    canvas#gameCanvas { width: 100%; height: 100%; display: block; }
+    .shake { animation: shake 0.25s ease-in-out; }
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-8px, 4px); }
+      50% { transform: translate(8px, -5px); }
+      75% { transform: translate(-5px, -3px); }
+    }
+    #retryBanner {
+      position: absolute;
+      left: 50%;
+      top: 18%;
+      transform: translateX(-50%);
+      background: rgba(220, 38, 38, 0.94);
+      color: #fff;
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      display: none;
+      pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #8b5cf6, #ec4899);
+      color: #fff;
+    }
+    button.secondary { background: #374151; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .qr-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin-top: 10px;
+      font-size: 0.9rem;
+    }
+    .skill-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #ddd6fe;
+    }
+    .skill-legend span {
+      background: rgba(139, 92, 246, 0.18);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    #phoneView { display: none; flex-direction: column; gap: 10px; }
+    #phoneVideoWrap {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      margin: 0 auto;
+    }
+    #phoneVideoWrap video, #phoneVideoWrap canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);
+    }
+    .lane-pad { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .guide {
+      display: none;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid #f59e0b;
+      color: #fde68a;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    @media (max-width: 680px) {
+      .hud { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <div class="panel" id="desktopView">
+    <div class="top-bar">
+      <div class="title">咒術結印：迎擊咒靈（電腦戰場）</div>
+      <div class="privacy">影像僅在手機瀏覽器處理，不儲存、不上傳</div>
+    </div>
+
+    <div class="hud">
+      <div>HP：<span id="hpText">100</span></div>
+      <div>分數：<span id="scoreText">0</span></div>
+      <div>連擊：<span id="comboText">0</span></div>
+      <div>跑道：<span id="laneText">第 1 條</span></div>
+      <div>連線：<span id="connText">等待手機</span></div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="retryBanner">請在比一次</div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button id="startBtn">開始迎擊（通知手機開鏡）</button>
+        <button id="testBtn" class="secondary">模擬結印測試（免手機）</button>
+        <button id="moveTestBtn" class="secondary">測試切道（←/→）</button>
+      </div>
+      <div id="lastSkillText">術式：待命</div>
+    </div>
+
+    <div class="qr-box">
+      <div id="qrcode"></div>
+      <div>
+        <div><strong>手機掃碼連線</strong>（配對碼：<span id="roomCode">建立中...</span>）</div>
+        <div style="color:#c4b5fd; margin-top:4px;">連線後按「開始迎擊」；預設你在第 1 條跑道、咒靈走第 2 條。</div>
+      </div>
+    </div>
+
+    <div class="skill-legend">
+      <span>✊ 黑閃（重擊/破硬殼）</span>
+      <span>✌️ 無量空處（定身 2.5s）</span>
+      <span>🖐️ 斬擊波（全排清場）</span>
+      <span>☝️ 術式順轉・蒼（同道射擊）</span>
+      <span>👍 反轉術式（回血 +20）</span>
+      <span>👎 循環切道（亦可用手機按鈕）</span>
+    </div>
+  </div>
+
+  <div class="panel" id="phoneView">
+    <div class="top-bar">
+      <div class="title">結印鏡頭端（手機）</div>
+      <div class="privacy">僅傳送手勢文字至電腦</div>
+    </div>
+    <div id="phoneStatus" style="font-weight:700; color:#c4b5fd;">正在連線至電腦...</div>
+    <div id="phoneVideoWrap">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <canvas id="camCanvas"></canvas>
+    </div>
+    <div id="phoneGesture" style="text-align:center; font-size:1.2rem; font-weight:800;">尚未開始</div>
+    <div class="lane-pad">
+      <button type="button" class="secondary" id="laneLeftBtn">← 左移跑道</button>
+      <button type="button" class="secondary" id="laneRightBtn">右移跑道 →</button>
+    </div>
+    <div id="permGuide" class="guide">
+      <strong>攝影機權限被拒絕，請重新允許：</strong><br />
+      • iOS Safari：點網址列「大小 / AA」→「網站設定」→「攝影機」改為允許。<br />
+      • Android Chrome：點網址列旁鎖頭或「⋮」→「權限」→ 開啟「攝影機」，再按下方重試。
+      <div style="margin-top:8px;"><button type="button" id="retryCamBtn">重新開啟攝影機</button></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { GestureRecognizer, FilesetResolver, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3";
+
+    const params = new URLSearchParams(location.search);
+    const joinId = params.get("join");
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, duration = 0.14, type = "sawtooth") {
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const SKILL_MAP = {
+      Closed_Fist: { name: "黑閃", label: "✊", color: "#ef4444", freq: 130 },
+      Victory:     { name: "無量空處", label: "✌️", color: "#38bdf8", freq: 520 },
+      Open_Palm:   { name: "斬擊波", label: "🖐️", color: "#f97316", freq: 310 },
+      Pointing_Up: { name: "術式順轉・蒼", label: "☝️", color: "#60a5fa", freq: 680 },
+      Thumb_Up:    { name: "反轉術式", label: "👍", color: "#34d399", freq: 440 }
+    };
+
+    if (joinId) {
+      // ===== 手機鏡頭端 =====
+      document.getElementById("desktopView").style.display = "none";
+      document.getElementById("phoneView").style.display = "flex";
+
+      const phoneStatus = document.getElementById("phoneStatus");
+      const phoneGesture = document.getElementById("phoneGesture");
+      const permGuide = document.getElementById("permGuide");
+      const video = document.getElementById("camVideo");
+      const canvas = document.getElementById("camCanvas");
+      const ctx = canvas.getContext("2d");
+
+      let conn = null;
+      let recognizer = null;
+      let camActive = false;
+      let lastTime = -1;
+      let lowConfFrames = 0;
+      let lastLaneSentAt = 0;
+
+      const peer = new Peer();
+      peer.on("open", () => {
+        conn = peer.connect(joinId);
+        conn.on("open", () => { phoneStatus.textContent = "已連線！等待電腦按下開始..."; });
+        conn.on("data", (msg) => {
+          if (msg?.type === "START_GAME") startCameraAndLoop();
+          if (msg?.type === "STOP_GAME") stopCamera();
+        });
+      });
+
+      function sendLaneCommand(payload) {
+        const now = performance.now();
+        if (now - lastLaneSentAt < 450) return;
+        lastLaneSentAt = now;
+        conn?.send(payload);
+      }
+
+      document.getElementById("laneLeftBtn").addEventListener("click", () => sendLaneCommand({ type: "MOVE_LANE", delta: -1 }));
+      document.getElementById("laneRightBtn").addEventListener("click", () => sendLaneCommand({ type: "MOVE_LANE", delta: 1 }));
+      document.getElementById("retryCamBtn").addEventListener("click", startCameraAndLoop);
+
+      async function initRecognizer() {
+        const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
+        recognizer = await GestureRecognizer.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO"
+        });
+      }
+      initRecognizer();
+
+      async function startCameraAndLoop() {
+        if (camActive) return;
+        permGuide.style.display = "none";
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+          video.srcObject = stream;
+          await video.play();
+          camActive = true;
+          phoneStatus.textContent = "攝影機已啟動，請對準鏡頭結印！";
+          requestAnimationFrame(loopCam);
+        } catch {
+          permGuide.style.display = "block";
+          phoneStatus.textContent = "攝影機被拒絕，請依下方說明重新允許。";
+        }
+      }
+
+      function stopCamera() {
+        camActive = false;
+        const stream = video.srcObject;
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+      }
+
+      function loopCam() {
+        if (!camActive) return;
+        if (recognizer && video.readyState >= 2 && video.currentTime !== lastTime) {
+          lastTime = video.currentTime;
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const res = recognizer.recognizeForVideo(video, Date.now());
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          if (res.landmarks?.length) {
+            const du = new DrawingUtils(ctx);
+            for (const lm of res.landmarks) {
+              du.drawConnectors(lm, GestureRecognizer.HAND_CONNECTIONS, { color: "#34d399", lineWidth: 3 });
+            }
+          }
+
+          const top = res.gestures?.[0]?.[0];
+          if (!top || top.categoryName === "None" || top.score < 0.65) {
+            lowConfFrames++;
+            if (lowConfFrames >= 6) {
+              phoneGesture.textContent = "請在比一次";
+              conn?.send({ type: "UNCERTAIN" });
+            }
+          } else if (top.categoryName === "Thumb_Down") {
+            lowConfFrames = 0;
+            phoneGesture.textContent = "👎 切換跑道";
+            sendLaneCommand({ type: "CYCLE_LANE" });
+          } else if (SKILL_MAP[top.categoryName]) {
+            lowConfFrames = 0;
+            const info = SKILL_MAP[top.categoryName];
+            phoneGesture.textContent = `${info.label} ${info.name}`;
+            conn?.send({ type: "GESTURE", gesture: top.categoryName, score: top.score });
+          } else {
+            lowConfFrames++;
+            if (lowConfFrames >= 6) {
+              phoneGesture.textContent = "請在比一次";
+              conn?.send({ type: "UNCERTAIN" });
+            }
+          }
+        }
+        requestAnimationFrame(loopCam);
+      }
+    } else {
+      // ===== 電腦主戰場 =====
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const stageWrap = document.getElementById("stageWrap");
+      const retryBanner = document.getElementById("retryBanner");
+      const hpText = document.getElementById("hpText");
+      const scoreText = document.getElementById("scoreText");
+      const comboText = document.getElementById("comboText");
+      const laneText = document.getElementById("laneText");
+      const connText = document.getElementById("connText");
+      const lastSkillText = document.getElementById("lastSkillText");
+
+      const laneCenters = [210, 480, 750]; // 0 = 第 1 條, 1 = 第 2 條, 2 = 第 3 條
+      let playerLane = 0;
+      let phoneConn = null;
+      let gameRunning = false;
+      let hp = 100, score = 0, combo = 0;
+      let freezeTimer = 0;
+      let spawnTimer = 0;
+      let lastCastAt = 0;
+      let retryTimeout = null;
+      const curses = [];
+      const fx = [];
+
+      const peer = new Peer();
+      peer.on("open", (id) => {
+        document.getElementById("roomCode").textContent = id;
+        const joinUrl = new URL(location.href);
+        joinUrl.searchParams.set("join", id);
+        new QRCode(document.getElementById("qrcode"), { text: joinUrl.toString(), width: 92, height: 92 });
+      });
+      peer.on("connection", (c) => {
+        phoneConn = c;
+        connText.textContent = "已連線";
+        c.on("data", (msg) => {
+          if (!gameRunning) return;
+          if (msg?.type === "MOVE_LANE") movePlayerLane(Number(msg.delta) || 0);
+          if (msg?.type === "CYCLE_LANE") setPlayerLane((playerLane + 1) % 3);
+          if (msg?.type === "UNCERTAIN") showRetry();
+          if (msg?.type === "GESTURE") castSkill(msg.gesture);
+        });
+      });
+
+      function setPlayerLane(nextLane) {
+        playerLane = Math.max(0, Math.min(2, nextLane));
+        laneText.textContent = `第 ${playerLane + 1} 條`;
+        lastSkillText.textContent = `站位：第 ${playerLane + 1} 條跑道`;
+        playTone(260 + playerLane * 90, 0.08, "sine");
+      }
+
+      function movePlayerLane(delta) {
+        setPlayerLane(playerLane + delta);
+      }
+
+      function showRetry() {
+        retryBanner.style.display = "block";
+        clearTimeout(retryTimeout);
+        retryTimeout = setTimeout(() => { retryBanner.style.display = "none"; }, 700);
+      }
+
+      function triggerShake() {
+        stageWrap.classList.remove("shake");
+        void stageWrap.offsetWidth;
+        stageWrap.classList.add("shake");
+      }
+
+      function spawnCurse() {
+        // 預設咒靈走第 2 條跑道（lane = 1）
+        const lane = 1;
+        const weaknesses = ["Closed_Fist", "Open_Palm", "Pointing_Up"];
+        const weak = weaknesses[Math.floor(Math.random() * weaknesses.length)];
+        const armored = weak === "Closed_Fist";
+        curses.push({
+          lane,
+          progress: 0.08,
+          speed: 0.14 + Math.min(0.18, score * 0.0004),
+          hp: armored ? 2 : 1,
+          armored,
+          weak
+        });
+      }
+
+      function castSkill(gesture) {
+        const skill = SKILL_MAP[gesture];
+        if (!skill) return showRetry();
+        const now = performance.now();
+        if (now - lastCastAt < 850) return;
+        lastCastAt = now;
+
+        retryBanner.style.display = "none";
+        lastSkillText.textContent = `術式：${skill.label} ${skill.name}`;
+        playTone(skill.freq, 0.18, gesture === "Closed_Fist" ? "square" : "triangle");
+
+        if (gesture === "Thumb_Up") {
+          hp = Math.min(100, hp + 20);
+          fx.push({ type: "heal", alpha: 1 });
+          return;
+        }
+        if (gesture === "Victory") {
+          freezeTimer = 2.5;
+          fx.push({ type: "domain", alpha: 0.85 });
+          triggerShake();
+          return;
+        }
+
+        let hitAny = false;
+        if (gesture === "Open_Palm") {
+          fx.push({ type: "slash", alpha: 1 });
+          for (let i = curses.length - 1; i >= 0; i--) {
+            curses[i].hp -= 1;
+            hitAny = true;
+            if (curses[i].hp <= 0) { curses.splice(i, 1); score += 100; combo++; }
+          }
+        } else {
+          const sameLaneTargets = curses
+            .filter(c => c.lane === playerLane)
+            .sort((a, b) => b.progress - a.progress);
+          const target = sameLaneTargets[0];
+          if (target) {
+            hitAny = true;
+            const dmg = (gesture === "Closed_Fist" && target.armored) ? 3 : 1;
+            target.hp -= dmg;
+            fx.push({ type: "beam", lane: target.lane, color: skill.color, alpha: 1 });
+            if (target.hp <= 0) {
+              curses.splice(curses.indexOf(target), 1);
+              score += (dmg >= 3 ? 250 : 120) + combo * 15;
+              combo++;
+            }
+          } else {
+            fx.push({ type: "beam", lane: playerLane, color: skill.color, alpha: 0.45 });
+          }
+        }
+
+        if (hitAny) triggerShake();
+      }
+
+      document.getElementById("startBtn").addEventListener("click", () => {
+        hp = 100; score = 0; combo = 0; curses.length = 0; freezeTimer = 0;
+        setPlayerLane(0);
+        gameRunning = true;
+        phoneConn?.send({ type: "START_GAME" });
+      });
+
+      document.getElementById("testBtn").addEventListener("click", () => {
+        if (!gameRunning) { hp = 100; score = 0; combo = 0; curses.length = 0; gameRunning = true; }
+        const keys = Object.keys(SKILL_MAP);
+        castSkill(keys[Math.floor(Math.random() * keys.length)]);
+      });
+
+      document.getElementById("moveTestBtn").addEventListener("click", () => {
+        if (!gameRunning) gameRunning = true;
+        setPlayerLane((playerLane + 1) % 3);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (!gameRunning) return;
+        if (e.key === "ArrowLeft") movePlayerLane(-1);
+        if (e.key === "ArrowRight") movePlayerLane(1);
+      });
+
+      let prev = performance.now();
+      function tick(now) {
+        const dt = Math.min(0.05, (now - prev) / 1000);
+        prev = now;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 畫 3 條透視跑道與標籤
+        ctx.lineWidth = 2;
+        laneCenters.forEach((x, idx) => {
+          ctx.strokeStyle = idx === playerLane ? "rgba(52, 211, 153, 0.55)" : "rgba(167, 139, 250, 0.25)";
+          ctx.beginPath();
+          ctx.moveTo(480, 70);
+          ctx.lineTo(x, canvas.height);
+          ctx.stroke();
+
+          ctx.fillStyle = idx === playerLane ? "#34d399" : "#a78bfa";
+          ctx.font = "bold 15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(idx === playerLane ? `跑道 ${idx + 1}（你）` : `跑道 ${idx + 1}`, x, canvas.height - 14);
+        });
+
+        // 畫玩家防線站位
+        const px = laneCenters[playerLane];
+        const py = canvas.height - 56;
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (gameRunning) {
+          if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) { spawnCurse(); spawnTimer = Math.max(0.9, 2.1 - score * 0.0012); }
+
+          for (let i = curses.length - 1; i >= 0; i--) {
+            const c = curses[i];
+            if (freezeTimer <= 0) c.progress += c.speed * dt;
+            const t = c.progress;
+            const x = 480 + (laneCenters[c.lane] - 480) * t;
+            const y = 85 + 395 * t;
+            const r = 16 + 40 * t;
+
+            ctx.fillStyle = c.armored ? "#991b1b" : "#4c1d95";
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = freezeTimer > 0 ? "#38bdf8" : "#f5d0fe";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = "#fff";
+            ctx.font = `bold ${Math.round(14 + 18 * t)}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(SKILL_MAP[c.weak]?.label || "!", x, y);
+
+            if (c.progress >= 1) {
+              curses.splice(i, 1);
+              hp = Math.max(0, hp - 20);
+              combo = 0;
+              triggerShake();
+              playTone(90, 0.25, "sawtooth");
+              if (hp <= 0) {
+                gameRunning = false;
+                phoneConn?.send({ type: "STOP_GAME" });
+              }
+            }
+          }
+        }
+
+        for (let i = fx.length - 1; i >= 0; i--) {
+          const e = fx[i];
+          ctx.save();
+          ctx.globalAlpha = e.alpha;
+          if (e.type === "domain") {
+            ctx.fillStyle = "#0284c7";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          } else if (e.type === "slash") {
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(40, 120); ctx.lineTo(920, 420); ctx.stroke();
+          } else if (e.type === "beam") {
+            ctx.strokeStyle = e.color;
+            ctx.lineWidth = 18;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(laneCenters[e.lane], 120); ctx.stroke();
+          } else if (e.type === "heal") {
+            ctx.fillStyle = "rgba(52, 211, 153, 0.25)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.restore();
+          e.alpha -= dt * 2.6;
+          if (e.alpha <= 0) fx.splice(i, 1);
+        }
+
+        hpText.textContent = hp;
+        scoreText.textContent = score;
+        comboText.textContent = combo;
+
+        if (!gameRunning && hp === 0) {
+          ctx.fillStyle = "rgba(0,0,0,0.65)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 44px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("防線失守！按「開始迎擊」再戰", 480, 270);
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+  </script>
+</body>
+</html>

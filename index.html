@@ -65,12 +65,13 @@
       background: #090711;
     }
     canvas#gameCanvas { width: 100%; height: 100%; display: block; }
-    .shake { animation: shake 0.25s ease-in-out; }
+    .shake { animation: shake 0.3s ease-in-out; }
     @keyframes shake {
       0%, 100% { transform: translate(0, 0); }
-      25% { transform: translate(-8px, 4px); }
-      50% { transform: translate(8px, -5px); }
-      75% { transform: translate(-5px, -3px); }
+      20% { transform: translate(-10px, 6px); }
+      40% { transform: translate(10px, -6px); }
+      60% { transform: translate(-7px, -4px); }
+      80% { transform: translate(6px, 5px); }
     }
     #retryBanner {
       position: absolute;
@@ -222,7 +223,7 @@
     <div class="pair-box">
       <div>
         <strong>電腦配對碼：</strong><span id="roomCode" class="code-pill">建立中...</span>
-        <div style="color:#c4b5fd; margin-top:6px;">手機打開同一個網址，貼上配對碼即可連線（預設你在第 1 條跑道、咒靈走第 2 條）。</div>
+        <div style="color:#c4b5fd; margin-top:6px;">三條跑道都會隨機出現咒靈；用手機按鈕、👎 或鍵盤 ←/→ 切換站位迎擊。</div>
       </div>
       <button type="button" id="copyCodeBtn" class="secondary">複製配對碼</button>
     </div>
@@ -233,10 +234,10 @@
     </div>
 
     <div class="skill-legend">
-      <span>✊ 黑閃（重擊/破硬殼）</span>
-      <span>✌️ 無量空處（定身 2.5s）</span>
-      <span>🖐️ 斬擊波（全排清場）</span>
-      <span>☝️ 術式順轉・蒼（同道射擊）</span>
+      <span>✊ 黑閃（黑紅閃電重擊）</span>
+      <span>✌️ 無量空處（領域定身 2.5s）</span>
+      <span>🖐️ 斬擊波（多段刃光清場）</span>
+      <span>☝️ 術式順轉・蒼（高能藍球貫穿）</span>
       <span>👍 反轉術式（回血 +20）</span>
       <span>👎 循環切道（亦可用手機按鈕）</span>
     </div>
@@ -293,7 +294,7 @@
     }
 
     const SKILL_MAP = {
-      Closed_Fist: { name: "黑閃", label: "✊", color: "#ef4444", freq: 130 },
+      Closed_Fist: { name: "黑閃", label: "✊", color: "#ef4444", freq: 110 },
       Victory:     { name: "無量空處", label: "✌️", color: "#38bdf8", freq: 520 },
       Open_Palm:   { name: "斬擊波", label: "🖐️", color: "#f97316", freq: 310 },
       Pointing_Up: { name: "術式順轉・蒼", label: "☝️", color: "#60a5fa", freq: 680 },
@@ -470,7 +471,7 @@
       const lastSkillText = document.getElementById("lastSkillText");
       const roomCodeEl = document.getElementById("roomCode");
 
-      const laneCenters = [210, 480, 750]; // 0 = 第 1 條, 1 = 第 2 條, 2 = 第 3 條
+      const laneCenters = [210, 480, 750];
       let playerLane = 0;
       let phoneConn = null;
       let gameRunning = false;
@@ -481,6 +482,7 @@
       let retryTimeout = null;
       const curses = [];
       const fx = [];
+      const particles = [];
 
       const customCode = "jjk-" + Math.random().toString(36).slice(2, 6);
       const peer = new Peer(customCode);
@@ -545,18 +547,57 @@
         stageWrap.classList.add("shake");
       }
 
+      function spawnBurst(x, y, color, count = 24, speed = 260) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.35 + Math.random() * 0.85) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 2 + Math.random() * 5,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function makeLightningPoints(x1, y1, x2, y2, jag = 28, steps = 7) {
+        const pts = [{ x: x1, y: y1 }];
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          pts.push({
+            x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jag,
+            y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jag
+          });
+        }
+        pts.push({ x: x2, y: y2 });
+        return pts;
+      }
+
+      function getCursePos(c) {
+        const t = c.progress;
+        return {
+          x: 480 + (laneCenters[c.lane] - 480) * t,
+          y: 85 + 395 * t,
+          r: 18 + 42 * t
+        };
+      }
+
       function spawnCurse() {
-        const lane = 1; // 預設咒靈走第 2 條跑道
+        const lane = Math.floor(Math.random() * 3);
         const weaknesses = ["Closed_Fist", "Open_Palm", "Pointing_Up"];
         const weak = weaknesses[Math.floor(Math.random() * weaknesses.length)];
         const armored = weak === "Closed_Fist";
         curses.push({
           lane,
-          progress: 0.08,
-          speed: 0.14 + Math.min(0.18, score * 0.0004),
+          progress: 0.06,
+          speed: 0.062 + Math.min(0.065, score * 0.00012),
           hp: armored ? 2 : 1,
           armored,
-          weak
+          weak,
+          seed: Math.random() * 10
         });
       }
 
@@ -569,24 +610,35 @@
 
         retryBanner.style.display = "none";
         lastSkillText.textContent = `術式：${skill.label} ${skill.name}`;
-        playTone(skill.freq, 0.18, gesture === "Closed_Fist" ? "square" : "triangle");
+        playTone(skill.freq, 0.22, gesture === "Closed_Fist" ? "square" : "triangle");
+
+        const px = laneCenters[playerLane];
+        const py = canvas.height - 56;
 
         if (gesture === "Thumb_Up") {
           hp = Math.min(100, hp + 20);
           fx.push({ type: "heal", alpha: 1 });
+          spawnBurst(px, py, "#34d399", 26, 210);
           return;
         }
         if (gesture === "Victory") {
           freezeTimer = 2.5;
-          fx.push({ type: "domain", alpha: 0.85 });
+          fx.push({ type: "domain", alpha: 1 });
           triggerShake();
           return;
         }
 
         let hitAny = false;
         if (gesture === "Open_Palm") {
-          fx.push({ type: "slash", alpha: 1 });
+          const slashes = Array.from({ length: 6 }, () => ({
+            y1: 70 + Math.random() * 340,
+            y2: 120 + Math.random() * 360,
+            w: 4 + Math.random() * 8
+          }));
+          fx.push({ type: "slash", slashes, alpha: 1 });
           for (let i = curses.length - 1; i >= 0; i--) {
+            const p = getCursePos(curses[i]);
+            spawnBurst(p.x, p.y, "#fde047", 18, 280);
             curses[i].hp -= 1;
             hitAny = true;
             if (curses[i].hp <= 0) { curses.splice(i, 1); score += 100; combo++; }
@@ -596,18 +648,32 @@
             .filter(c => c.lane === playerLane)
             .sort((a, b) => b.progress - a.progress);
           const target = sameLaneTargets[0];
+
           if (target) {
             hitAny = true;
+            const tp = getCursePos(target);
             const dmg = (gesture === "Closed_Fist" && target.armored) ? 3 : 1;
             target.hp -= dmg;
-            fx.push({ type: "beam", lane: target.lane, color: skill.color, alpha: 1 });
+
+            if (gesture === "Closed_Fist") {
+              const bolts = Array.from({ length: 5 }, () =>
+                makeLightningPoints(px, py, tp.x + (Math.random() - 0.5) * 40, tp.y + (Math.random() - 0.5) * 40, 42, 8)
+              );
+              fx.push({ type: "blackflash", x: tp.x, y: tp.y, bolts, alpha: 1 });
+              spawnBurst(tp.x, tp.y, "#dc2626", 30, 360);
+              spawnBurst(tp.x, tp.y, "#090711", 18, 280);
+            } else {
+              fx.push({ type: "blue", x1: px, y1: py, x2: tp.x, y2: tp.y, alpha: 1 });
+              spawnBurst(tp.x, tp.y, "#60a5fa", 28, 300);
+            }
+
             if (target.hp <= 0) {
               curses.splice(curses.indexOf(target), 1);
               score += (dmg >= 3 ? 250 : 120) + combo * 15;
               combo++;
             }
           } else {
-            fx.push({ type: "beam", lane: playerLane, color: skill.color, alpha: 0.45 });
+            fx.push({ type: "blue", x1: px, y1: py, x2: px, y2: 110, alpha: 0.45 });
           }
         }
         if (hitAny) triggerShake();
@@ -615,6 +681,7 @@
 
       document.getElementById("startBtn").addEventListener("click", () => {
         hp = 100; score = 0; combo = 0; curses.length = 0; freezeTimer = 0;
+        spawnTimer = 0.6;
         setPlayerLane(0);
         gameRunning = true;
         phoneConn?.send({ type: "START_GAME" });
@@ -637,16 +704,123 @@
         if (e.key === "ArrowRight") movePlayerLane(1);
       });
 
+      // 帶觸手與裂口氣場的咒靈造型
+      function drawCurse(c, nowSec) {
+        const { x, y, r } = getCursePos(c);
+        const wobble = Math.sin(nowSec * 5 + c.seed) * 4;
+        const cy = y + wobble;
+        const frozen = freezeTimer > 0;
+
+        ctx.save();
+
+        // 1. 外層咒力氣場
+        const aura = ctx.createRadialGradient(x, cy, r * 0.25, x, cy, r * 1.65);
+        if (frozen) {
+          aura.addColorStop(0, "rgba(56, 189, 248, 0.72)");
+          aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+        } else if (c.armored) {
+          aura.addColorStop(0, "rgba(220, 38, 38, 0.78)");
+          aura.addColorStop(1, "rgba(127, 29, 29, 0)");
+        } else {
+          aura.addColorStop(0, "rgba(147, 51, 234, 0.75)");
+          aura.addColorStop(1, "rgba(9, 7, 17, 0)");
+        }
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(x, cy, r * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. 擺動觸手（下方 5 條＋側邊 2 條）
+        const tentacleColor = frozen ? "#0284c7" : (c.armored ? "#7f1d1d" : "#3b0764");
+        ctx.strokeStyle = tentacleColor;
+        ctx.lineCap = "round";
+        for (let t = -2; t <= 2; t++) {
+          const baseX = x + t * r * 0.34;
+          const baseY = cy + r * 0.55;
+          const sway = Math.sin(nowSec * 7 + c.seed + t * 1.4) * (r * 0.36);
+          const len = r * (0.95 + (Math.abs(t) % 2) * 0.25);
+          ctx.lineWidth = Math.max(3, r * (0.2 - Math.abs(t) * 0.03));
+          ctx.beginPath();
+          ctx.moveTo(baseX, baseY);
+          ctx.quadraticCurveTo(baseX + sway * 0.6, baseY + len * 0.55, baseX + sway, baseY + len);
+          ctx.stroke();
+        }
+
+        // 3. 不規則咒靈軀體
+        ctx.fillStyle = frozen ? "#0f172a" : (c.armored ? "#2a060a" : "#140b24");
+        ctx.strokeStyle = frozen ? "#7dd3fc" : (c.armored ? "#fb7185" : "#c084fc");
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const lobes = 10;
+        for (let i = 0; i <= lobes; i++) {
+          const ang = (i / lobes) * Math.PI * 2;
+          const pulse = 1 + Math.sin(nowSec * 8 + c.seed + i * 1.7) * 0.14;
+          const rad = r * pulse * (Math.sin(ang) > 0.55 ? 1.12 : 0.96);
+          const px = x + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad * 0.92;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. 裂口與鋸齒牙齒
+        const mouthW = r * 0.72;
+        const mouthH = r * (0.28 + Math.abs(Math.sin(nowSec * 6 + c.seed)) * 0.14);
+        ctx.fillStyle = frozen ? "#e0f2fe" : "#450a0a";
+        ctx.beginPath();
+        ctx.ellipse(x, cy + r * 0.24, mouthW, mouthH, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        const teeth = 5;
+        for (let i = 0; i < teeth; i++) {
+          const tx = x - mouthW * 0.65 + (i / (teeth - 1)) * mouthW * 1.3;
+          const ty = cy + r * 0.24 - mouthH * 0.65;
+          ctx.beginPath();
+          ctx.moveTo(tx - r * 0.08, ty);
+          ctx.lineTo(tx + r * 0.08, ty);
+          ctx.lineTo(tx, ty + r * 0.18);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 5. 多眼凝視
+        const eyeColor = frozen ? "#bae6fd" : "#fde047";
+        ctx.fillStyle = eyeColor;
+        const eyeOffsets = [
+          [-0.36, -0.28, 0.14],
+          [0.36, -0.28, 0.14],
+          [0, -0.42, 0.11]
+        ];
+        for (const [ox, oy, er] of eyeOffsets) {
+          ctx.beginPath();
+          ctx.arc(x + r * ox, cy + r * oy, Math.max(2.5, r * er), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 6. 弱點手勢標記
+        ctx.fillStyle = "#fff";
+        ctx.font = `bold ${Math.round(13 + 15 * c.progress)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(SKILL_MAP[c.weak]?.label || "!", x, cy + r * 0.26);
+
+        ctx.restore();
+      }
+
       let prev = performance.now();
       function tick(now) {
         const dt = Math.min(0.05, (now - prev) / 1000);
         prev = now;
+        const nowSec = now / 1000;
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         ctx.lineWidth = 2;
         laneCenters.forEach((x, idx) => {
-          ctx.strokeStyle = idx === playerLane ? "rgba(52, 211, 153, 0.55)" : "rgba(167, 139, 250, 0.25)";
+          ctx.strokeStyle = idx === playerLane ? "rgba(52, 211, 153, 0.65)" : "rgba(167, 139, 250, 0.28)";
           ctx.beginPath();
           ctx.moveTo(480, 70);
           ctx.lineTo(x, canvas.height);
@@ -660,37 +834,30 @@
 
         const px = laneCenters[playerLane];
         const py = canvas.height - 56;
+        const pGlow = ctx.createRadialGradient(px, py, 6, px, py, 34);
+        pGlow.addColorStop(0, "rgba(16, 185, 129, 0.9)");
+        pGlow.addColorStop(1, "rgba(16, 185, 129, 0)");
+        ctx.fillStyle = pGlow;
+        ctx.beginPath();
+        ctx.arc(px, py, 34, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = "#10b981";
         ctx.beginPath();
-        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.arc(px, py, 19, 0, Math.PI * 2);
         ctx.fill();
 
         if (gameRunning) {
           if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
           spawnTimer -= dt;
-          if (spawnTimer <= 0) { spawnCurse(); spawnTimer = Math.max(0.9, 2.1 - score * 0.0012); }
+          if (spawnTimer <= 0) {
+            spawnCurse();
+            spawnTimer = Math.max(1.3, 2.6 - score * 0.0008);
+          }
 
           for (let i = curses.length - 1; i >= 0; i--) {
             const c = curses[i];
             if (freezeTimer <= 0) c.progress += c.speed * dt;
-            const t = c.progress;
-            const x = 480 + (laneCenters[c.lane] - 480) * t;
-            const y = 85 + 395 * t;
-            const r = 16 + 40 * t;
-
-            ctx.fillStyle = c.armored ? "#991b1b" : "#4c1d95";
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = freezeTimer > 0 ? "#38bdf8" : "#f5d0fe";
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            ctx.fillStyle = "#fff";
-            ctx.font = `bold ${Math.round(14 + 18 * t)}px sans-serif`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(SKILL_MAP[c.weak]?.label || "!", x, y);
+            drawCurse(c, nowSec);
 
             if (c.progress >= 1) {
               curses.splice(i, 1);
@@ -709,25 +876,81 @@
         for (let i = fx.length - 1; i >= 0; i--) {
           const e = fx[i];
           ctx.save();
-          ctx.globalAlpha = e.alpha;
+          ctx.globalAlpha = Math.max(0, e.alpha);
+
           if (e.type === "domain") {
-            ctx.fillStyle = "#0284c7";
+            ctx.fillStyle = "#0369a1";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#e0f2fe";
+            ctx.lineWidth = 2;
+            for (let k = 0; k < 28; k++) {
+              const ang = (k / 28) * Math.PI * 2 + nowSec * 1.5;
+              const r1 = 60 + (k % 3) * 40;
+              ctx.beginPath();
+              ctx.moveTo(480 + Math.cos(ang) * r1, 270 + Math.sin(ang) * r1);
+              ctx.lineTo(480 + Math.cos(ang) * 560, 270 + Math.sin(ang) * 560);
+              ctx.stroke();
+            }
+          } else if (e.type === "blackflash") {
+            ctx.fillStyle = "rgba(185, 28, 28, 0.35)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (const pts of e.bolts) {
+              ctx.strokeStyle = "#ef4444";
+              ctx.lineWidth = 10;
+              ctx.beginPath();
+              pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+              ctx.stroke();
+              ctx.strokeStyle = "#090711";
+              ctx.lineWidth = 4;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, (1 - e.alpha) * 140 + 20, 0, Math.PI * 2);
+            ctx.stroke();
           } else if (e.type === "slash") {
-            ctx.strokeStyle = "#fde047";
-            ctx.lineWidth = 10;
-            ctx.beginPath(); ctx.moveTo(40, 120); ctx.lineTo(920, 420); ctx.stroke();
-          } else if (e.type === "beam") {
-            ctx.strokeStyle = e.color;
-            ctx.lineWidth = 18;
-            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(laneCenters[e.lane], 120); ctx.stroke();
+            for (const s of e.slashes) {
+              ctx.strokeStyle = "#dc2626";
+              ctx.lineWidth = s.w + 6;
+              ctx.beginPath(); ctx.moveTo(0, s.y1); ctx.lineTo(canvas.width, s.y2); ctx.stroke();
+              ctx.strokeStyle = "#fff";
+              ctx.lineWidth = Math.max(2, s.w - 1);
+              ctx.stroke();
+            }
+          } else if (e.type === "blue") {
+            ctx.strokeStyle = "#3b82f6";
+            ctx.lineWidth = 24 * e.alpha;
+            ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
+            ctx.strokeStyle = "#e0f2fe";
+            ctx.lineWidth = 8 * e.alpha;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(e.x2, e.y2, (1 - e.alpha) * 90 + 18, 0, Math.PI * 2);
+            ctx.stroke();
           } else if (e.type === "heal") {
             ctx.fillStyle = "rgba(52, 211, 153, 0.25)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
+
           ctx.restore();
-          e.alpha -= dt * 2.6;
+          e.alpha -= dt * (e.type === "domain" ? 1.3 : 2.4);
           if (e.alpha <= 0) fx.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
 
         hpText.textContent = hp;

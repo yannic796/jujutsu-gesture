@@ -194,7 +194,7 @@
 <body>
   <div class="panel" id="desktopView">
     <div class="top-bar">
-      <div class="title">咒術結印：迎擊咒靈（電腦戰場）</div>
+      <div class="title">咒術結印：迎擊咒靈（澀谷結界戰場）</div>
       <div class="privacy">影像僅在手機瀏覽器處理，不儲存、不上傳</div>
     </div>
 
@@ -214,7 +214,8 @@
     <div class="controls">
       <div class="btn-group">
         <button id="startBtn">開始迎擊（通知手機開鏡）</button>
-        <button id="testBtn" class="secondary">模擬結印測試（免手機）</button>
+        <button id="testBtn" class="secondary">模擬結印測試</button>
+        <button id="shrineBtn" class="secondary">展開伏魔御廚子</button>
         <button id="moveTestBtn" class="secondary">測試切道（←/→）</button>
       </div>
       <div id="lastSkillText">術式：待命</div>
@@ -223,7 +224,7 @@
     <div class="pair-box">
       <div>
         <strong>電腦配對碼：</strong><span id="roomCode" class="code-pill">建立中...</span>
-        <div style="color:#c4b5fd; margin-top:6px;">三條跑道都會隨機出現咒靈；用手機按鈕、👎 或鍵盤 ←/→ 切換站位迎擊。</div>
+        <div style="color:#c4b5fd; margin-top:6px;">雙手同時入鏡且靠近可觸發「無量空處」；手機按鈕、👎 或 ←/→ 切換跑道。</div>
       </div>
       <button type="button" id="copyCodeBtn" class="secondary">複製配對碼</button>
     </div>
@@ -234,12 +235,12 @@
     </div>
 
     <div class="skill-legend">
-      <span>✊ 黑閃（黑紅閃電重擊）</span>
-      <span>✌️ 無量空處（領域定身 2.5s）</span>
-      <span>🖐️ 斬擊波（多段刃光清場）</span>
-      <span>☝️ 術式順轉・蒼（高能藍球貫穿）</span>
+      <span>✊ 黑閃（黑紅電弧重擊）</span>
+      <span>✌️ 無量空處（六眼＋領域定身）</span>
+      <span>🙏 伏魔御廚子（雙手合掌／按鈕全場斬擊）</span>
+      <span>🖐️ 解・捌（多段刃光清場）</span>
+      <span>☝️ 術式順轉・蒼（藍渦旋貫穿）</span>
       <span>👍 反轉術式（回血 +20）</span>
-      <span>👎 循環切道（亦可用手機按鈕）</span>
     </div>
   </div>
 
@@ -263,6 +264,7 @@
     <div class="lane-pad">
       <button type="button" class="secondary" id="laneLeftBtn">← 左移跑道</button>
       <button type="button" class="secondary" id="laneRightBtn">右移跑道 →</button>
+      <button type="button" id="shrinePhoneBtn">🙏 伏魔御廚子</button>
     </div>
     <div id="permGuide" class="guide">
       <strong>攝影機權限被拒絕，請重新允許：</strong><br />
@@ -296,18 +298,14 @@
     const SKILL_MAP = {
       Closed_Fist: { name: "黑閃", label: "✊", color: "#ef4444", freq: 110 },
       Victory:     { name: "無量空處", label: "✌️", color: "#38bdf8", freq: 520 },
-      Open_Palm:   { name: "斬擊波", label: "🖐️", color: "#f97316", freq: 310 },
+      Open_Palm:   { name: "解・捌", label: "🖐️", color: "#f97316", freq: 310 },
       Pointing_Up: { name: "術式順轉・蒼", label: "☝️", color: "#60a5fa", freq: 680 },
       Thumb_Up:    { name: "反轉術式", label: "👍", color: "#34d399", freq: 440 }
     };
 
     const isMobileTouch = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-    if (initialJoinId || isMobileTouch) {
-      initPhoneMode(initialJoinId);
-    } else {
-      initDesktopMode();
-    }
+    if (initialJoinId || isMobileTouch) initPhoneMode(initialJoinId);
+    else initDesktopMode();
 
     function initPhoneMode(presetCode = "") {
       document.getElementById("desktopView").style.display = "none";
@@ -324,46 +322,26 @@
 
       if (presetCode) phoneCodeInput.value = presetCode;
 
-      let conn = null;
-      let recognizer = null;
-      let camActive = false;
-      let lastTime = -1;
-      let lowConfFrames = 0;
-      let lastLaneSentAt = 0;
-      let peerReady = false;
+      let conn = null, recognizer = null, camActive = false, lastTime = -1;
+      let lowConfFrames = 0, lastLaneSentAt = 0, lastDomainSentAt = 0, peerReady = false;
 
       const peer = new Peer();
-      peer.on("open", () => {
-        peerReady = true;
-        if (presetCode) connectToHost(presetCode);
-      });
-      peer.on("error", (err) => {
-        phoneStatus.textContent = `連線錯誤：${err.type || "請確認配對碼"}`;
-      });
+      peer.on("open", () => { peerReady = true; if (presetCode) connectToHost(presetCode); });
+      peer.on("error", (err) => { phoneStatus.textContent = `連線錯誤：${err.type || "請確認配對碼"}`; });
 
       function connectToHost(code) {
         const targetId = (code || "").trim();
-        if (!targetId) {
-          phoneStatus.textContent = "請先輸入電腦配對碼。";
-          return;
-        }
-        if (!peerReady) {
-          phoneStatus.textContent = "正在初始化連線元件，請稍等 1 秒再按...";
-          return;
-        }
+        if (!targetId) return (phoneStatus.textContent = "請先輸入電腦配對碼。");
+        if (!peerReady) return (phoneStatus.textContent = "正在初始化連線元件，請稍等 1 秒再按...");
         if (conn) conn.close();
         phoneStatus.textContent = `正在連線至 ${targetId}...`;
         conn = peer.connect(targetId);
-        conn.on("open", () => {
-          phoneStatus.textContent = "已連線！等待電腦按下「開始迎擊」...";
-        });
+        conn.on("open", () => { phoneStatus.textContent = "已連線！等待電腦按下「開始迎擊」..."; });
         conn.on("data", (msg) => {
           if (msg?.type === "START_GAME") startCameraAndLoop();
           if (msg?.type === "STOP_GAME") stopCamera();
         });
-        conn.on("close", () => {
-          phoneStatus.textContent = "與電腦斷線，請重新輸入配對碼連線。";
-        });
+        conn.on("close", () => { phoneStatus.textContent = "與電腦斷線，請重新輸入配對碼連線。"; });
       }
 
       connectCodeBtn.addEventListener("click", () => connectToHost(phoneCodeInput.value));
@@ -377,6 +355,13 @@
 
       document.getElementById("laneLeftBtn").addEventListener("click", () => sendLaneCommand({ type: "MOVE_LANE", delta: -1 }));
       document.getElementById("laneRightBtn").addEventListener("click", () => sendLaneCommand({ type: "MOVE_LANE", delta: 1 }));
+      document.getElementById("shrinePhoneBtn").addEventListener("click", () => {
+        const now = performance.now();
+        if (now - lastDomainSentAt < 1800) return;
+        lastDomainSentAt = now;
+        phoneGesture.textContent = "🙏 伏魔御廚子";
+        conn?.send({ type: "DOMAIN_SHRINE" });
+      });
       document.getElementById("retryCamBtn").addEventListener("click", startCameraAndLoop);
 
       async function initRecognizer() {
@@ -386,6 +371,7 @@
             modelAssetPath: "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
             delegate: "GPU"
           },
+          numHands: 2,
           runningMode: "VIDEO"
         });
       }
@@ -427,6 +413,19 @@
             const du = new DrawingUtils(ctx);
             for (const lm of res.landmarks) {
               du.drawConnectors(lm, GestureRecognizer.HAND_CONNECTIONS, { color: "#34d399", lineWidth: 3 });
+            }
+          }
+
+          // 雙手同時入鏡且指尖靠近 → 觸發「無量空處」結印感
+          if (res.landmarks?.length >= 2) {
+            const w1 = res.landmarks[0][9], w2 = res.landmarks[1][9];
+            const dist = Math.hypot(w1.x - w2.x, w1.y - w2.y);
+            if (dist < 0.28) {
+              lowConfFrames = 0;
+              phoneGesture.textContent = "領域展開・無量空處";
+              conn?.send({ type: "GESTURE", gesture: "Victory", score: 0.99 });
+              requestAnimationFrame(loopCam);
+              return;
             }
           }
 
@@ -472,17 +471,18 @@
       const roomCodeEl = document.getElementById("roomCode");
 
       const laneCenters = [210, 480, 750];
-      let playerLane = 0;
-      let phoneConn = null;
-      let gameRunning = false;
+      let playerLane = 0, phoneConn = null, gameRunning = false;
       let hp = 100, score = 0, combo = 0;
-      let freezeTimer = 0;
-      let spawnTimer = 0;
-      let lastCastAt = 0;
-      let retryTimeout = null;
-      const curses = [];
-      const fx = [];
-      const particles = [];
+      let freezeTimer = 0, shrineTimer = 0, shrineTickTimer = 0, spawnTimer = 0, lastCastAt = 0, retryTimeout = null;
+      const curses = [], fx = [], particles = [];
+
+      // 預先生成都市背景大樓與窗戶
+      const buildings = Array.from({ length: 18 }, (_, i) => ({
+        x: i * 56 - 20,
+        w: 44 + (i % 3) * 14,
+        h: 90 + ((i * 37) % 120),
+        lit: i % 2 === 0
+      }));
 
       const customCode = "jjk-" + Math.random().toString(36).slice(2, 6);
       const peer = new Peer(customCode);
@@ -502,6 +502,7 @@
             if (!gameRunning) return;
             if (msg?.type === "MOVE_LANE") movePlayerLane(Number(msg.delta) || 0);
             if (msg?.type === "CYCLE_LANE") setPlayerLane((playerLane + 1) % 3);
+            if (msg?.type === "DOMAIN_SHRINE") triggerShrineDomain();
             if (msg?.type === "UNCERTAIN") showRetry();
             if (msg?.type === "GESTURE") castSkill(msg.gesture);
           });
@@ -515,15 +516,12 @@
           await navigator.clipboard.writeText(code);
           document.getElementById("copyCodeBtn").textContent = "已複製";
           setTimeout(() => { document.getElementById("copyCodeBtn").textContent = "複製配對碼"; }, 1200);
-        } catch {
-          alert(`配對碼：${code}`);
-        }
+        } catch { alert(`配對碼：${code}`); }
       });
 
       document.getElementById("desktopJoinBtn").addEventListener("click", () => {
         const code = document.getElementById("desktopJoinInput").value.trim();
-        if (!code) return;
-        initPhoneMode(code);
+        if (code) initPhoneMode(code);
       });
 
       function setPlayerLane(nextLane) {
@@ -532,7 +530,6 @@
         lastSkillText.textContent = `站位：第 ${playerLane + 1} 條跑道`;
         playTone(260 + playerLane * 90, 0.08, "sine");
       }
-
       function movePlayerLane(delta) { setPlayerLane(playerLane + delta); }
 
       function showRetry() {
@@ -547,19 +544,21 @@
         stageWrap.classList.add("shake");
       }
 
+      function triggerShrineDomain() {
+        shrineTimer = 4.0;
+        shrineTickTimer = 0;
+        retryBanner.style.display = "none";
+        lastSkillText.textContent = "領域展開：伏魔御廚子";
+        fx.push({ type: "shrine_seal", alpha: 1.2 });
+        playTone(95, 0.45, "sawtooth");
+        triggerShake();
+      }
+
       function spawnBurst(x, y, color, count = 24, speed = 260) {
         for (let i = 0; i < count; i++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = (0.35 + Math.random() * 0.85) * speed;
-          particles.push({
-            x, y,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            size: 2 + Math.random() * 5,
-            color,
-            life: 0.45 + Math.random() * 0.35,
-            maxLife: 0.8
-          });
+          particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 2 + Math.random() * 5, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8 });
         }
       }
 
@@ -567,10 +566,7 @@
         const pts = [{ x: x1, y: y1 }];
         for (let i = 1; i < steps; i++) {
           const t = i / steps;
-          pts.push({
-            x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jag,
-            y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jag
-          });
+          pts.push({ x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jag, y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jag });
         }
         pts.push({ x: x2, y: y2 });
         return pts;
@@ -578,11 +574,7 @@
 
       function getCursePos(c) {
         const t = c.progress;
-        return {
-          x: 480 + (laneCenters[c.lane] - 480) * t,
-          y: 85 + 395 * t,
-          r: 18 + 42 * t
-        };
+        return { x: 480 + (laneCenters[c.lane] - 480) * t, y: 155 + 325 * t, r: 18 + 40 * t };
       }
 
       function spawnCurse() {
@@ -590,15 +582,7 @@
         const weaknesses = ["Closed_Fist", "Open_Palm", "Pointing_Up"];
         const weak = weaknesses[Math.floor(Math.random() * weaknesses.length)];
         const armored = weak === "Closed_Fist";
-        curses.push({
-          lane,
-          progress: 0.06,
-          speed: 0.062 + Math.min(0.065, score * 0.00012),
-          hp: armored ? 2 : 1,
-          armored,
-          weak,
-          seed: Math.random() * 10
-        });
+        curses.push({ lane, progress: 0.05, speed: 0.06 + Math.min(0.06, score * 0.00012), hp: armored ? 2 : 1, armored, weak, seed: Math.random() * 10 });
       }
 
       function castSkill(gesture) {
@@ -622,19 +606,15 @@
           return;
         }
         if (gesture === "Victory") {
-          freezeTimer = 2.5;
-          fx.push({ type: "domain", alpha: 1 });
+          freezeTimer = 3.0;
+          fx.push({ type: "uv_seal", alpha: 1.2 });
           triggerShake();
           return;
         }
 
         let hitAny = false;
         if (gesture === "Open_Palm") {
-          const slashes = Array.from({ length: 6 }, () => ({
-            y1: 70 + Math.random() * 340,
-            y2: 120 + Math.random() * 360,
-            w: 4 + Math.random() * 8
-          }));
+          const slashes = Array.from({ length: 6 }, () => ({ y1: 120 + Math.random() * 300, y2: 160 + Math.random() * 320, w: 4 + Math.random() * 8 }));
           fx.push({ type: "slash", slashes, alpha: 1 });
           for (let i = curses.length - 1; i >= 0; i--) {
             const p = getCursePos(curses[i]);
@@ -644,11 +624,7 @@
             if (curses[i].hp <= 0) { curses.splice(i, 1); score += 100; combo++; }
           }
         } else {
-          const sameLaneTargets = curses
-            .filter(c => c.lane === playerLane)
-            .sort((a, b) => b.progress - a.progress);
-          const target = sameLaneTargets[0];
-
+          const target = curses.filter(c => c.lane === playerLane).sort((a, b) => b.progress - a.progress)[0];
           if (target) {
             hitAny = true;
             const tp = getCursePos(target);
@@ -656,9 +632,7 @@
             target.hp -= dmg;
 
             if (gesture === "Closed_Fist") {
-              const bolts = Array.from({ length: 5 }, () =>
-                makeLightningPoints(px, py, tp.x + (Math.random() - 0.5) * 40, tp.y + (Math.random() - 0.5) * 40, 42, 8)
-              );
+              const bolts = Array.from({ length: 5 }, () => makeLightningPoints(px, py, tp.x + (Math.random() - 0.5) * 40, tp.y + (Math.random() - 0.5) * 40, 42, 8));
               fx.push({ type: "blackflash", x: tp.x, y: tp.y, bolts, alpha: 1 });
               spawnBurst(tp.x, tp.y, "#dc2626", 30, 360);
               spawnBurst(tp.x, tp.y, "#090711", 18, 280);
@@ -673,38 +647,95 @@
               combo++;
             }
           } else {
-            fx.push({ type: "blue", x1: px, y1: py, x2: px, y2: 110, alpha: 0.45 });
+            fx.push({ type: "blue", x1: px, y1: py, x2: px, y2: 160, alpha: 0.45 });
           }
         }
         if (hitAny) triggerShake();
       }
 
       document.getElementById("startBtn").addEventListener("click", () => {
-        hp = 100; score = 0; combo = 0; curses.length = 0; freezeTimer = 0;
-        spawnTimer = 0.6;
-        setPlayerLane(0);
-        gameRunning = true;
+        hp = 100; score = 0; combo = 0; curses.length = 0; freezeTimer = 0; shrineTimer = 0;
+        spawnTimer = 0.6; setPlayerLane(0); gameRunning = true;
         phoneConn?.send({ type: "START_GAME" });
       });
-
       document.getElementById("testBtn").addEventListener("click", () => {
         if (!gameRunning) { hp = 100; score = 0; combo = 0; curses.length = 0; gameRunning = true; }
         const keys = Object.keys(SKILL_MAP);
         castSkill(keys[Math.floor(Math.random() * keys.length)]);
       });
-
+      document.getElementById("shrineBtn").addEventListener("click", () => {
+        if (!gameRunning) gameRunning = true;
+        triggerShrineDomain();
+      });
       document.getElementById("moveTestBtn").addEventListener("click", () => {
         if (!gameRunning) gameRunning = true;
         setPlayerLane((playerLane + 1) % 3);
       });
-
       window.addEventListener("keydown", (e) => {
         if (!gameRunning) return;
         if (e.key === "ArrowLeft") movePlayerLane(-1);
         if (e.key === "ArrowRight") movePlayerLane(1);
       });
 
-      // 帶觸手與裂口氣場的咒靈造型
+      // 澀谷結界地圖
+      function drawMap(nowSec) {
+        const sky = ctx.createLinearGradient(0, 0, 0, 210);
+        sky.addColorStop(0, "#090616");
+        sky.addColorStop(0.65, "#241038");
+        sky.addColorStop(1, "#4c1d4b");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, canvas.width, 210);
+
+        // 結界滿月與咒力環
+        ctx.fillStyle = "rgba(254, 240, 138, 0.16)";
+        ctx.beginPath(); ctx.arc(480, 95, 58, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(480, 95, 74 + Math.sin(nowSec * 2) * 3, 0, Math.PI * 2); ctx.stroke();
+
+        // 都市大樓剪影
+        for (const b of buildings) {
+          const baseY = 200;
+          ctx.fillStyle = "#110d1f";
+          ctx.fillRect(b.x, baseY - b.h, b.w, b.h);
+          if (b.lit) {
+            ctx.fillStyle = "rgba(253, 224, 71, 0.28)";
+            for (let wy = baseY - b.h + 14; wy < baseY - 16; wy += 20) {
+              ctx.fillRect(b.x + 10, wy, 7, 9);
+              ctx.fillRect(b.x + 26, wy, 7, 9);
+            }
+          }
+        }
+
+        // 柏油路面與透視跑道
+        const road = ctx.createLinearGradient(0, 195, 0, canvas.height);
+        road.addColorStop(0, "#191528");
+        road.addColorStop(1, "#0b0912");
+        ctx.fillStyle = road;
+        ctx.beginPath();
+        ctx.moveTo(420, 195); ctx.lineTo(540, 195);
+        ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(0, canvas.height);
+        ctx.closePath(); ctx.fill();
+
+        // 結界陣法圓環
+        ctx.strokeStyle = "rgba(167, 139, 250, 0.22)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(480, 345, 210, 46, 0, 0, Math.PI * 2); ctx.stroke();
+
+        // 3 條跑道線與防線警告
+        laneCenters.forEach((x, idx) => {
+          const hasDanger = curses.some(c => c.lane === idx && c.progress > 0.72);
+          ctx.strokeStyle = hasDanger ? "rgba(239, 68, 68, 0.8)" : (idx === playerLane ? "rgba(52, 211, 153, 0.75)" : "rgba(167, 139, 250, 0.32)");
+          ctx.lineWidth = idx === playerLane ? 3.5 : 2;
+          ctx.beginPath(); ctx.moveTo(480, 195); ctx.lineTo(x, canvas.height); ctx.stroke();
+
+          ctx.fillStyle = hasDanger ? "#f87171" : (idx === playerLane ? "#34d399" : "#c4b5fd");
+          ctx.font = "bold 15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(idx === playerLane ? `跑道 ${idx + 1}（你）` : `跑道 ${idx + 1}`, x, canvas.height - 14);
+        });
+      }
+
       function drawCurse(c, nowSec) {
         const { x, y, r } = getCursePos(c);
         const wobble = Math.sin(nowSec * 5 + c.seed) * 4;
@@ -712,102 +743,108 @@
         const frozen = freezeTimer > 0;
 
         ctx.save();
-
-        // 1. 外層咒力氣場
         const aura = ctx.createRadialGradient(x, cy, r * 0.25, x, cy, r * 1.65);
-        if (frozen) {
-          aura.addColorStop(0, "rgba(56, 189, 248, 0.72)");
-          aura.addColorStop(1, "rgba(56, 189, 248, 0)");
-        } else if (c.armored) {
-          aura.addColorStop(0, "rgba(220, 38, 38, 0.78)");
-          aura.addColorStop(1, "rgba(127, 29, 29, 0)");
-        } else {
-          aura.addColorStop(0, "rgba(147, 51, 234, 0.75)");
-          aura.addColorStop(1, "rgba(9, 7, 17, 0)");
-        }
+        aura.addColorStop(0, frozen ? "rgba(56, 189, 248, 0.72)" : (c.armored ? "rgba(220, 38, 38, 0.78)" : "rgba(147, 51, 234, 0.75)"));
+        aura.addColorStop(1, "rgba(9, 7, 17, 0)");
         ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(x, cy, r * 1.65, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, cy, r * 1.65, 0, Math.PI * 2); ctx.fill();
 
-        // 2. 擺動觸手（下方 5 條＋側邊 2 條）
-        const tentacleColor = frozen ? "#0284c7" : (c.armored ? "#7f1d1d" : "#3b0764");
-        ctx.strokeStyle = tentacleColor;
+        // 擺動觸手
+        ctx.strokeStyle = frozen ? "#0284c7" : (c.armored ? "#7f1d1d" : "#3b0764");
         ctx.lineCap = "round";
         for (let t = -2; t <= 2; t++) {
-          const baseX = x + t * r * 0.34;
-          const baseY = cy + r * 0.55;
+          const baseX = x + t * r * 0.34, baseY = cy + r * 0.55;
           const sway = Math.sin(nowSec * 7 + c.seed + t * 1.4) * (r * 0.36);
           const len = r * (0.95 + (Math.abs(t) % 2) * 0.25);
           ctx.lineWidth = Math.max(3, r * (0.2 - Math.abs(t) * 0.03));
-          ctx.beginPath();
-          ctx.moveTo(baseX, baseY);
-          ctx.quadraticCurveTo(baseX + sway * 0.6, baseY + len * 0.55, baseX + sway, baseY + len);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(baseX, baseY); ctx.quadraticCurveTo(baseX + sway * 0.6, baseY + len * 0.55, baseX + sway, baseY + len); ctx.stroke();
         }
 
-        // 3. 不規則咒靈軀體
+        // 不規則軀體
         ctx.fillStyle = frozen ? "#0f172a" : (c.armored ? "#2a060a" : "#140b24");
         ctx.strokeStyle = frozen ? "#7dd3fc" : (c.armored ? "#fb7185" : "#c084fc");
         ctx.lineWidth = 3;
         ctx.beginPath();
-        const lobes = 10;
-        for (let i = 0; i <= lobes; i++) {
-          const ang = (i / lobes) * Math.PI * 2;
+        for (let i = 0; i <= 10; i++) {
+          const ang = (i / 10) * Math.PI * 2;
           const pulse = 1 + Math.sin(nowSec * 8 + c.seed + i * 1.7) * 0.14;
           const rad = r * pulse * (Math.sin(ang) > 0.55 ? 1.12 : 0.96);
-          const px = x + Math.cos(ang) * rad;
-          const py = cy + Math.sin(ang) * rad * 0.92;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+          const px = x + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad * 0.92;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // 4. 裂口與鋸齒牙齒
-        const mouthW = r * 0.72;
-        const mouthH = r * (0.28 + Math.abs(Math.sin(nowSec * 6 + c.seed)) * 0.14);
+        // 裂口與牙齒
+        const mouthW = r * 0.72, mouthH = r * (0.28 + Math.abs(Math.sin(nowSec * 6 + c.seed)) * 0.14);
         ctx.fillStyle = frozen ? "#e0f2fe" : "#450a0a";
-        ctx.beginPath();
-        ctx.ellipse(x, cy + r * 0.24, mouthW, mouthH, 0, 0, Math.PI * 2);
-        ctx.fill();
-
+        ctx.beginPath(); ctx.ellipse(x, cy + r * 0.24, mouthW, mouthH, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#f8fafc";
-        const teeth = 5;
-        for (let i = 0; i < teeth; i++) {
-          const tx = x - mouthW * 0.65 + (i / (teeth - 1)) * mouthW * 1.3;
+        for (let i = 0; i < 5; i++) {
+          const tx = x - mouthW * 0.65 + (i / 4) * mouthW * 1.3;
           const ty = cy + r * 0.24 - mouthH * 0.65;
-          ctx.beginPath();
-          ctx.moveTo(tx - r * 0.08, ty);
-          ctx.lineTo(tx + r * 0.08, ty);
-          ctx.lineTo(tx, ty + r * 0.18);
-          ctx.closePath();
-          ctx.fill();
+          ctx.beginPath(); ctx.moveTo(tx - r * 0.08, ty); ctx.lineTo(tx + r * 0.08, ty); ctx.lineTo(tx, ty + r * 0.18); ctx.closePath(); ctx.fill();
         }
 
-        // 5. 多眼凝視
-        const eyeColor = frozen ? "#bae6fd" : "#fde047";
-        ctx.fillStyle = eyeColor;
-        const eyeOffsets = [
-          [-0.36, -0.28, 0.14],
-          [0.36, -0.28, 0.14],
-          [0, -0.42, 0.11]
-        ];
-        for (const [ox, oy, er] of eyeOffsets) {
-          ctx.beginPath();
-          ctx.arc(x + r * ox, cy + r * oy, Math.max(2.5, r * er), 0, Math.PI * 2);
-          ctx.fill();
+        // 三眼
+        ctx.fillStyle = frozen ? "#bae6fd" : "#fde047";
+        for (const [ox, oy, er] of [[-0.36, -0.28, 0.14], [0.36, -0.28, 0.14], [0, -0.42, 0.11]]) {
+          ctx.beginPath(); ctx.arc(x + r * ox, cy + r * oy, Math.max(2.5, r * er), 0, Math.PI * 2); ctx.fill();
         }
 
-        // 6. 弱點手勢標記
+        // 弱點手勢標記
         ctx.fillStyle = "#fff";
         ctx.font = `bold ${Math.round(13 + 15 * c.progress)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(SKILL_MAP[c.weak]?.label || "!", x, cy + r * 0.26);
-
         ctx.restore();
+      }
+
+      // 原作靈感領域結印畫面（無量空處六眼 / 伏魔御廚子牙齒與祭壇）
+      function drawDomainOverlays(nowSec) {
+        if (freezeTimer > 0) {
+          ctx.save();
+          ctx.fillStyle = "rgba(3, 105, 161, 0.42)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = "rgba(224, 242, 254, 0.75)";
+          ctx.lineWidth = 2;
+          for (let k = 0; k < 28; k++) {
+            const ang = (k / 28) * Math.PI * 2 + nowSec * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(480 + Math.cos(ang) * 70, 270 + Math.sin(ang) * 70);
+            ctx.lineTo(480 + Math.cos(ang) * 560, 270 + Math.sin(ang) * 560);
+            ctx.stroke();
+          }
+          // 六眼剪影
+          for (const ex of [350, 610]) {
+            ctx.fillStyle = "#e0f2fe";
+            ctx.beginPath(); ctx.ellipse(ex, 120, 48, 22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#0284c7";
+            ctx.beginPath(); ctx.arc(ex, 120, 14, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        if (shrineTimer > 0) {
+          ctx.save();
+          ctx.fillStyle = "rgba(69, 10, 10, 0.36)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // 伏魔御廚子上下牙齒邊框（呼應原作手勢圖）
+          ctx.fillStyle = "#dc2626";
+          for (let x = 30; x < canvas.width - 30; x += 38) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 30, 0); ctx.lineTo(x + 15, 28); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x, canvas.height); ctx.lineTo(x + 30, canvas.height); ctx.lineTo(x + 15, canvas.height - 28); ctx.closePath(); ctx.fill();
+          }
+
+          // 自動斬擊線
+          ctx.strokeStyle = "#fca5a5";
+          ctx.lineWidth = 3;
+          for (let s = 0; s < 4; s++) {
+            const y = 130 + ((nowSec * 360 + s * 95) % 320);
+            ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(canvas.width - 40, y + (s % 2 ? 26 : -26)); ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
 
       let prev = performance.now();
@@ -816,43 +853,35 @@
         prev = now;
         const nowSec = now / 1000;
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawMap(nowSec);
 
-        ctx.lineWidth = 2;
-        laneCenters.forEach((x, idx) => {
-          ctx.strokeStyle = idx === playerLane ? "rgba(52, 211, 153, 0.65)" : "rgba(167, 139, 250, 0.28)";
-          ctx.beginPath();
-          ctx.moveTo(480, 70);
-          ctx.lineTo(x, canvas.height);
-          ctx.stroke();
-
-          ctx.fillStyle = idx === playerLane ? "#34d399" : "#a78bfa";
-          ctx.font = "bold 15px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(idx === playerLane ? `跑道 ${idx + 1}（你）` : `跑道 ${idx + 1}`, x, canvas.height - 14);
-        });
-
-        const px = laneCenters[playerLane];
-        const py = canvas.height - 56;
+        const px = laneCenters[playerLane], py = canvas.height - 56;
         const pGlow = ctx.createRadialGradient(px, py, 6, px, py, 34);
         pGlow.addColorStop(0, "rgba(16, 185, 129, 0.9)");
         pGlow.addColorStop(1, "rgba(16, 185, 129, 0)");
         ctx.fillStyle = pGlow;
-        ctx.beginPath();
-        ctx.arc(px, py, 34, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#10b981";
-        ctx.beginPath();
-        ctx.arc(px, py, 19, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, 19, 0, Math.PI * 2); ctx.fill();
 
         if (gameRunning) {
           if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
-          spawnTimer -= dt;
-          if (spawnTimer <= 0) {
-            spawnCurse();
-            spawnTimer = Math.max(1.3, 2.6 - score * 0.0008);
+          if (shrineTimer > 0) {
+            shrineTimer = Math.max(0, shrineTimer - dt);
+            shrineTickTimer -= dt;
+            if (shrineTickTimer <= 0) {
+              shrineTickTimer = 0.65;
+              for (let i = curses.length - 1; i >= 0; i--) {
+                const pos = getCursePos(curses[i]);
+                spawnBurst(pos.x, pos.y, "#ef4444", 14, 240);
+                curses[i].hp -= 1;
+                if (curses[i].hp <= 0) { curses.splice(i, 1); score += 110; combo++; }
+              }
+            }
           }
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) { spawnCurse(); spawnTimer = Math.max(1.3, 2.6 - score * 0.0008); }
 
           for (let i = curses.length - 1; i >= 0; i--) {
             const c = curses[i];
@@ -865,104 +894,68 @@
               combo = 0;
               triggerShake();
               playTone(90, 0.25, "sawtooth");
-              if (hp <= 0) {
-                gameRunning = false;
-                phoneConn?.send({ type: "STOP_GAME" });
-              }
+              if (hp <= 0) { gameRunning = false; phoneConn?.send({ type: "STOP_GAME" }); }
             }
           }
         }
 
+        drawDomainOverlays(nowSec);
+
         for (let i = fx.length - 1; i >= 0; i--) {
           const e = fx[i];
           ctx.save();
-          ctx.globalAlpha = Math.max(0, e.alpha);
-
-          if (e.type === "domain") {
-            ctx.fillStyle = "#0369a1";
+          ctx.globalAlpha = Math.max(0, Math.min(1, e.alpha));
+          if (e.type === "uv_seal") {
+            ctx.fillStyle = "rgba(2, 132, 199, 0.85)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.strokeStyle = "#e0f2fe";
-            ctx.lineWidth = 2;
-            for (let k = 0; k < 28; k++) {
-              const ang = (k / 28) * Math.PI * 2 + nowSec * 1.5;
-              const r1 = 60 + (k % 3) * 40;
-              ctx.beginPath();
-              ctx.moveTo(480 + Math.cos(ang) * r1, 270 + Math.sin(ang) * r1);
-              ctx.lineTo(480 + Math.cos(ang) * 560, 270 + Math.sin(ang) * 560);
-              ctx.stroke();
-            }
+            ctx.fillStyle = "#fff"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
+            ctx.fillText("領域展開・無量空處", 480, 270);
+          } else if (e.type === "shrine_seal") {
+            ctx.fillStyle = "rgba(127, 29, 29, 0.88)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#fef2f2"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
+            ctx.fillText("領域展開・伏魔御廚子", 480, 270);
           } else if (e.type === "blackflash") {
-            ctx.fillStyle = "rgba(185, 28, 28, 0.35)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(185, 28, 28, 0.35)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
             for (const pts of e.bolts) {
-              ctx.strokeStyle = "#ef4444";
-              ctx.lineWidth = 10;
-              ctx.beginPath();
-              pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-              ctx.stroke();
-              ctx.strokeStyle = "#090711";
-              ctx.lineWidth = 4;
-              ctx.stroke();
+              ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 10;
+              ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+              ctx.strokeStyle = "#090711"; ctx.lineWidth = 4; ctx.stroke();
             }
-            ctx.strokeStyle = "#fff";
-            ctx.lineWidth = 5;
-            ctx.beginPath();
-            ctx.arc(e.x, e.y, (1 - e.alpha) * 140 + 20, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(e.x, e.y, (1 - Math.min(1, e.alpha)) * 140 + 20, 0, Math.PI * 2); ctx.stroke();
           } else if (e.type === "slash") {
             for (const s of e.slashes) {
-              ctx.strokeStyle = "#dc2626";
-              ctx.lineWidth = s.w + 6;
+              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = s.w + 6;
               ctx.beginPath(); ctx.moveTo(0, s.y1); ctx.lineTo(canvas.width, s.y2); ctx.stroke();
-              ctx.strokeStyle = "#fff";
-              ctx.lineWidth = Math.max(2, s.w - 1);
-              ctx.stroke();
+              ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, s.w - 1); ctx.stroke();
             }
           } else if (e.type === "blue") {
-            ctx.strokeStyle = "#3b82f6";
-            ctx.lineWidth = 24 * e.alpha;
+            ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 24 * e.alpha;
             ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
-            ctx.strokeStyle = "#e0f2fe";
-            ctx.lineWidth = 8 * e.alpha;
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(e.x2, e.y2, (1 - e.alpha) * 90 + 18, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 8 * e.alpha; ctx.stroke();
+            ctx.beginPath(); ctx.arc(e.x2, e.y2, (1 - Math.min(1, e.alpha)) * 90 + 18, 0, Math.PI * 2); ctx.stroke();
           } else if (e.type === "heal") {
-            ctx.fillStyle = "rgba(52, 211, 153, 0.25)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(52, 211, 153, 0.25)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
-
           ctx.restore();
-          e.alpha -= dt * (e.type === "domain" ? 1.3 : 2.4);
+          e.alpha -= dt * (e.type.endsWith("_seal") ? 1.5 : 2.4);
           if (e.alpha <= 0) fx.splice(i, 1);
         }
 
         for (let i = particles.length - 1; i >= 0; i--) {
           const p = particles[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.life -= dt;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
           if (p.life <= 0) { particles.splice(i, 1); continue; }
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          ctx.save(); ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         }
 
-        hpText.textContent = hp;
-        scoreText.textContent = score;
-        comboText.textContent = combo;
+        hpText.textContent = hp; scoreText.textContent = score; comboText.textContent = combo;
 
         if (!gameRunning && hp === 0) {
-          ctx.fillStyle = "rgba(0,0,0,0.65)";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "#fff";
-          ctx.font = "bold 44px sans-serif";
-          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#fff"; ctx.font = "bold 44px sans-serif"; ctx.textAlign = "center";
           ctx.fillText("防線失守！按「開始迎擊」再戰", 480, 270);
         }
         requestAnimationFrame(tick);

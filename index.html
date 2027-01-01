@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>咒術結印：迎擊咒靈</title>
+  <title>咒術結印：迎擊咒靈（澀谷結界戰場）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Noto Sans TC", system-ui, sans-serif; }
     body {
@@ -224,7 +224,7 @@
     <div class="pair-box">
       <div>
         <strong>電腦配對碼：</strong><span id="roomCode" class="code-pill">建立中...</span>
-        <div style="color:#c4b5fd; margin-top:6px;">雙手同時入鏡且靠近可觸發「無量空處」；手機按鈕、👎 或 ←/→ 切換跑道。</div>
+        <div style="color:#c4b5fd; margin-top:6px;">雙手同時入鏡且靠近可觸發「無量空處」；手機按鈕、👎 或 ←/→ 切換跑道。未偵測到會顯示「請再比一次」且不計分。</div>
       </div>
       <button type="button" id="copyCodeBtn" class="secondary">複製配對碼</button>
     </div>
@@ -237,10 +237,11 @@
     <div class="skill-legend">
       <span>✊ 黑閃（黑紅電弧重擊）</span>
       <span>✌️ 無量空處（六眼＋領域定身）</span>
-      <span>🙏 伏魔御廚子（雙手合掌／按鈕全場斬擊）</span>
-      <span>🖐️ 解・捌（多段刃光清場）</span>
+      <span>🙏 伏魔御廚子（按鈕全場斬擊）</span>
+      <span>🖐️ 解・捌（瞬發刃光清場）</span>
       <span>☝️ 術式順轉・蒼（藍渦旋貫穿）</span>
       <span>👍 反轉術式（回血 +20）</span>
+      <span>👎 循環切道</span>
     </div>
   </div>
 
@@ -265,6 +266,14 @@
       <button type="button" class="secondary" id="laneLeftBtn">← 左移跑道</button>
       <button type="button" class="secondary" id="laneRightBtn">右移跑道 →</button>
       <button type="button" id="shrinePhoneBtn">🙏 伏魔御廚子</button>
+    </div>
+    <div class="skill-legend" style="justify-content:center;">
+      <span>✊ 黑閃</span>
+      <span>✌️/雙手 無量空處</span>
+      <span>🖐️ 解・捌</span>
+      <span>☝️ 蒼</span>
+      <span>👍 反轉術式</span>
+      <span>👎 切道</span>
     </div>
     <div id="permGuide" class="guide">
       <strong>攝影機權限被拒絕，請重新允許：</strong><br />
@@ -543,20 +552,20 @@
       }
 
       function triggerShrineDomain() {
-        shrineTimer = 4.0;
+        shrineTimer = 2.5;
         shrineTickTimer = 0;
         retryBanner.style.display = "none";
         lastSkillText.textContent = "領域展開：伏魔御廚子";
-        fx.push({ type: "shrine_seal", alpha: 1.2 });
-        playTone(95, 0.45, "sawtooth");
+        fx.push({ type: "shrine_seal", alpha: 1.0 });
+        playTone(95, 0.4, "sawtooth");
         triggerShake();
       }
 
-      function spawnBurst(x, y, color, count = 24, speed = 260) {
+      function spawnBurst(x, y, color, count = 20, speed = 260) {
         for (let i = 0; i < count; i++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = (0.35 + Math.random() * 0.85) * speed;
-          particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 2 + Math.random() * 5, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8 });
+          particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 2 + Math.random() * 4, color, life: 0.35 + Math.random() * 0.25, maxLife: 0.6 });
         }
       }
 
@@ -587,36 +596,36 @@
         const skill = SKILL_MAP[gesture];
         if (!skill) return showRetry();
         const now = performance.now();
-        if (now - lastCastAt < 850) return;
+        if (now - lastCastAt < 800) return;
         lastCastAt = now;
 
         retryBanner.style.display = "none";
         lastSkillText.textContent = `術式：${skill.label} ${skill.name}`;
-        playTone(skill.freq, 0.22, gesture === "Closed_Fist" ? "square" : "triangle");
+        playTone(skill.freq, 0.2, gesture === "Closed_Fist" ? "square" : "triangle");
 
         const px = laneCenters[playerLane];
         const py = canvas.height - 56;
 
         if (gesture === "Thumb_Up") {
           hp = Math.min(100, hp + 20);
-          fx.push({ type: "heal", alpha: 1 });
-          spawnBurst(px, py, "#34d399", 26, 210);
+          fx.push({ type: "heal", alpha: 0.9 });
+          spawnBurst(px, py, "#34d399", 22, 200);
           return;
         }
         if (gesture === "Victory") {
-          freezeTimer = 3.0;
-          fx.push({ type: "uv_seal", alpha: 1.2 });
+          freezeTimer = 2.8;
+          fx.push({ type: "uv_seal", alpha: 1.0 });
           triggerShake();
           return;
         }
 
         let hitAny = false;
         if (gesture === "Open_Palm") {
-          const slashes = Array.from({ length: 6 }, () => ({ y1: 120 + Math.random() * 300, y2: 160 + Math.random() * 320, w: 4 + Math.random() * 8 }));
-          fx.push({ type: "slash", slashes, alpha: 1 });
+          const slashes = Array.from({ length: 5 }, () => ({ y1: 120 + Math.random() * 300, y2: 160 + Math.random() * 320, w: 3 + Math.random() * 6 }));
+          fx.push({ type: "slash", slashes, alpha: 0.95 });
           for (let i = curses.length - 1; i >= 0; i--) {
             const p = getCursePos(curses[i]);
-            spawnBurst(p.x, p.y, "#fde047", 18, 280);
+            spawnBurst(p.x, p.y, "#fde047", 14, 260);
             curses[i].hp -= 1;
             hitAny = true;
             if (curses[i].hp <= 0) { curses.splice(i, 1); score += 100; combo++; }
@@ -631,12 +640,12 @@
 
             if (gesture === "Closed_Fist") {
               const bolts = Array.from({ length: 5 }, () => makeLightningPoints(px, py, tp.x + (Math.random() - 0.5) * 40, tp.y + (Math.random() - 0.5) * 40, 42, 8));
-              fx.push({ type: "blackflash", x: tp.x, y: tp.y, bolts, alpha: 1 });
-              spawnBurst(tp.x, tp.y, "#dc2626", 30, 360);
-              spawnBurst(tp.x, tp.y, "#090711", 18, 280);
+              fx.push({ type: "blackflash", x: tp.x, y: tp.y, bolts, alpha: 0.95 });
+              spawnBurst(tp.x, tp.y, "#dc2626", 26, 340);
+              spawnBurst(tp.x, tp.y, "#090711", 16, 260);
             } else {
-              fx.push({ type: "blue", x1: px, y1: py, x2: tp.x, y2: tp.y, alpha: 1 });
-              spawnBurst(tp.x, tp.y, "#60a5fa", 28, 300);
+              fx.push({ type: "blue", x1: px, y1: py, x2: tp.x, y2: tp.y, alpha: 0.95 });
+              spawnBurst(tp.x, tp.y, "#60a5fa", 24, 280);
             }
 
             if (target.hp <= 0) {
@@ -652,7 +661,8 @@
       }
 
       document.getElementById("startBtn").addEventListener("click", () => {
-        hp = 100; score = 0; combo = 0; curses.length = 0; freezeTimer = 0; shrineTimer = 0;
+        hp = 100; score = 0; combo = 0; curses.length = 0; fx.length = 0; particles.length = 0;
+        freezeTimer = 0; shrineTimer = 0;
         spawnTimer = 0.6; setPlayerLane(0); gameRunning = true;
         phoneConn?.send({ type: "START_GAME" });
       });
@@ -789,9 +799,9 @@
       function drawDomainOverlays(nowSec) {
         if (freezeTimer > 0) {
           ctx.save();
-          ctx.fillStyle = "rgba(3, 105, 161, 0.42)";
+          ctx.fillStyle = "rgba(3, 105, 161, 0.38)";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.strokeStyle = "rgba(224, 242, 254, 0.75)";
+          ctx.strokeStyle = "rgba(224, 242, 254, 0.72)";
           ctx.lineWidth = 2;
           for (let k = 0; k < 28; k++) {
             const ang = (k / 28) * Math.PI * 2 + nowSec * 1.4;
@@ -811,7 +821,7 @@
 
         if (shrineTimer > 0) {
           ctx.save();
-          ctx.fillStyle = "rgba(69, 10, 10, 0.36)";
+          ctx.fillStyle = "rgba(69, 10, 10, 0.32)";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
           ctx.fillStyle = "#dc2626";
@@ -820,11 +830,11 @@
             ctx.beginPath(); ctx.moveTo(x, canvas.height); ctx.lineTo(x + 30, canvas.height); ctx.lineTo(x + 15, canvas.height - 28); ctx.closePath(); ctx.fill();
           }
 
-          ctx.strokeStyle = "#fca5a5";
-          ctx.lineWidth = 3;
-          for (let s = 0; s < 4; s++) {
-            const y = 130 + ((nowSec * 360 + s * 95) % 320);
-            ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(canvas.width - 40, y + (s % 2 ? 26 : -26)); ctx.stroke();
+          ctx.strokeStyle = "rgba(252, 165, 165, 0.85)";
+          ctx.lineWidth = 2.5;
+          for (let s = 0; s < 3; s++) {
+            const y = 130 + ((nowSec * 420 + s * 110) % 320);
+            ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(canvas.width - 40, y + (s % 2 ? 22 : -22)); ctx.stroke();
           }
           ctx.restore();
         }
@@ -836,6 +846,8 @@
         prev = now;
         const nowSec = now / 1000;
 
+        // 每幀完整清空，避免任何斬擊或特效殘留
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         drawMap(nowSec);
 
         const px = laneCenters[playerLane], py = canvas.height - 56;
@@ -856,7 +868,7 @@
               shrineTickTimer = 0.65;
               for (let i = curses.length - 1; i >= 0; i--) {
                 const pos = getCursePos(curses[i]);
-                spawnBurst(pos.x, pos.y, "#ef4444", 14, 240);
+                spawnBurst(pos.x, pos.y, "#ef4444", 12, 240);
                 curses[i].hp -= 1;
                 if (curses[i].hp <= 0) { curses.splice(i, 1); score += 110; combo++; }
               }
@@ -889,40 +901,40 @@
           ctx.save();
           ctx.globalAlpha = Math.max(0, Math.min(1, e.alpha));
           if (e.type === "uv_seal") {
-            ctx.fillStyle = "rgba(2, 132, 199, 0.85)";
+            ctx.fillStyle = "rgba(2, 132, 199, 0.82)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = "#fff"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
             ctx.fillText("領域展開・無量空處", 480, 270);
           } else if (e.type === "shrine_seal") {
-            ctx.fillStyle = "rgba(127, 29, 29, 0.88)";
+            ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = "#fef2f2"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
             ctx.fillText("領域展開・伏魔御廚子", 480, 270);
           } else if (e.type === "blackflash") {
-            ctx.fillStyle = "rgba(185, 28, 28, 0.35)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(185, 28, 28, 0.3)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
             for (const pts of e.bolts) {
-              ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 10;
+              ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 9;
               ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
-              ctx.strokeStyle = "#090711"; ctx.lineWidth = 4; ctx.stroke();
+              ctx.strokeStyle = "#090711"; ctx.lineWidth = 3.5; ctx.stroke();
             }
-            ctx.strokeStyle = "#fff"; ctx.lineWidth = 5;
-            ctx.beginPath(); ctx.arc(e.x, e.y, (1 - Math.min(1, e.alpha)) * 140 + 20, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(e.x, e.y, (1 - Math.min(1, e.alpha)) * 130 + 20, 0, Math.PI * 2); ctx.stroke();
           } else if (e.type === "slash") {
             for (const s of e.slashes) {
-              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = s.w + 6;
+              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = s.w + 5;
               ctx.beginPath(); ctx.moveTo(0, s.y1); ctx.lineTo(canvas.width, s.y2); ctx.stroke();
               ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, s.w - 1); ctx.stroke();
             }
           } else if (e.type === "blue") {
-            ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 24 * e.alpha;
+            ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 22 * e.alpha;
             ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
-            ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 8 * e.alpha; ctx.stroke();
-            ctx.beginPath(); ctx.arc(e.x2, e.y2, (1 - Math.min(1, e.alpha)) * 90 + 18, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 7 * e.alpha; ctx.stroke();
+            ctx.beginPath(); ctx.arc(e.x2, e.y2, (1 - Math.min(1, e.alpha)) * 85 + 16, 0, Math.PI * 2); ctx.stroke();
           } else if (e.type === "heal") {
-            ctx.fillStyle = "rgba(52, 211, 153, 0.25)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(52, 211, 153, 0.22)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
           ctx.restore();
-          e.alpha -= dt * (e.type.endsWith("_seal") ? 1.5 : 2.4);
+          e.alpha -= dt * (e.type.endsWith("_seal") ? 1.8 : 4.5);
           if (e.alpha <= 0) fx.splice(i, 1);
         }
 

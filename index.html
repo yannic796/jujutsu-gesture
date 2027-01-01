@@ -208,7 +208,7 @@
 
     <div class="stage-wrap" id="stageWrap">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
-      <div id="retryBanner">請在比一次</div>
+      <div id="retryBanner">請再比一次</div>
     </div>
 
     <div class="controls">
@@ -416,7 +416,6 @@
             }
           }
 
-          // 雙手同時入鏡且指尖靠近 → 觸發「無量空處」結印感
           if (res.landmarks?.length >= 2) {
             const w1 = res.landmarks[0][9], w2 = res.landmarks[1][9];
             const dist = Math.hypot(w1.x - w2.x, w1.y - w2.y);
@@ -433,7 +432,7 @@
           if (!top || top.categoryName === "None" || top.score < 0.65) {
             lowConfFrames++;
             if (lowConfFrames >= 6) {
-              phoneGesture.textContent = "請在比一次";
+              phoneGesture.textContent = "請再比一次";
               conn?.send({ type: "UNCERTAIN" });
             }
           } else if (top.categoryName === "Thumb_Down") {
@@ -448,7 +447,7 @@
           } else {
             lowConfFrames++;
             if (lowConfFrames >= 6) {
-              phoneGesture.textContent = "請在比一次";
+              phoneGesture.textContent = "請再比一次";
               conn?.send({ type: "UNCERTAIN" });
             }
           }
@@ -476,7 +475,6 @@
       let freezeTimer = 0, shrineTimer = 0, shrineTickTimer = 0, spawnTimer = 0, lastCastAt = 0, retryTimeout = null;
       const curses = [], fx = [], particles = [];
 
-      // 預先生成都市背景大樓與窗戶
       const buildings = Array.from({ length: 18 }, (_, i) => ({
         x: i * 56 - 20,
         w: 44 + (i % 3) * 14,
@@ -677,7 +675,6 @@
         if (e.key === "ArrowRight") movePlayerLane(1);
       });
 
-      // 澀谷結界地圖
       function drawMap(nowSec) {
         const sky = ctx.createLinearGradient(0, 0, 0, 210);
         sky.addColorStop(0, "#090616");
@@ -686,14 +683,12 @@
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, canvas.width, 210);
 
-        // 結界滿月與咒力環
         ctx.fillStyle = "rgba(254, 240, 138, 0.16)";
         ctx.beginPath(); ctx.arc(480, 95, 58, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "rgba(192, 132, 252, 0.25)";
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(480, 95, 74 + Math.sin(nowSec * 2) * 3, 0, Math.PI * 2); ctx.stroke();
 
-        // 都市大樓剪影
         for (const b of buildings) {
           const baseY = 200;
           ctx.fillStyle = "#110d1f";
@@ -707,7 +702,6 @@
           }
         }
 
-        // 柏油路面與透視跑道
         const road = ctx.createLinearGradient(0, 195, 0, canvas.height);
         road.addColorStop(0, "#191528");
         road.addColorStop(1, "#0b0912");
@@ -717,12 +711,10 @@
         ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(0, canvas.height);
         ctx.closePath(); ctx.fill();
 
-        // 結界陣法圓環
         ctx.strokeStyle = "rgba(167, 139, 250, 0.22)";
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(480, 345, 210, 46, 0, 0, Math.PI * 2); ctx.stroke();
 
-        // 3 條跑道線與防線警告
         laneCenters.forEach((x, idx) => {
           const hasDanger = curses.some(c => c.lane === idx && c.progress > 0.72);
           ctx.strokeStyle = hasDanger ? "rgba(239, 68, 68, 0.8)" : (idx === playerLane ? "rgba(52, 211, 153, 0.75)" : "rgba(167, 139, 250, 0.32)");
@@ -749,7 +741,6 @@
         ctx.fillStyle = aura;
         ctx.beginPath(); ctx.arc(x, cy, r * 1.65, 0, Math.PI * 2); ctx.fill();
 
-        // 擺動觸手
         ctx.strokeStyle = frozen ? "#0284c7" : (c.armored ? "#7f1d1d" : "#3b0764");
         ctx.lineCap = "round";
         for (let t = -2; t <= 2; t++) {
@@ -760,7 +751,6 @@
           ctx.beginPath(); ctx.moveTo(baseX, baseY); ctx.quadraticCurveTo(baseX + sway * 0.6, baseY + len * 0.55, baseX + sway, baseY + len); ctx.stroke();
         }
 
-        // 不規則軀體
         ctx.fillStyle = frozen ? "#0f172a" : (c.armored ? "#2a060a" : "#140b24");
         ctx.strokeStyle = frozen ? "#7dd3fc" : (c.armored ? "#fb7185" : "#c084fc");
         ctx.lineWidth = 3;
@@ -774,7 +764,6 @@
         }
         ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // 裂口與牙齒
         const mouthW = r * 0.72, mouthH = r * (0.28 + Math.abs(Math.sin(nowSec * 6 + c.seed)) * 0.14);
         ctx.fillStyle = frozen ? "#e0f2fe" : "#450a0a";
         ctx.beginPath(); ctx.ellipse(x, cy + r * 0.24, mouthW, mouthH, 0, 0, Math.PI * 2); ctx.fill();
@@ -785,13 +774,11 @@
           ctx.beginPath(); ctx.moveTo(tx - r * 0.08, ty); ctx.lineTo(tx + r * 0.08, ty); ctx.lineTo(tx, ty + r * 0.18); ctx.closePath(); ctx.fill();
         }
 
-        // 三眼
         ctx.fillStyle = frozen ? "#bae6fd" : "#fde047";
         for (const [ox, oy, er] of [[-0.36, -0.28, 0.14], [0.36, -0.28, 0.14], [0, -0.42, 0.11]]) {
           ctx.beginPath(); ctx.arc(x + r * ox, cy + r * oy, Math.max(2.5, r * er), 0, Math.PI * 2); ctx.fill();
         }
 
-        // 弱點手勢標記
         ctx.fillStyle = "#fff";
         ctx.font = `bold ${Math.round(13 + 15 * c.progress)}px sans-serif`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -799,7 +786,6 @@
         ctx.restore();
       }
 
-      // 原作靈感領域結印畫面（無量空處六眼 / 伏魔御廚子牙齒與祭壇）
       function drawDomainOverlays(nowSec) {
         if (freezeTimer > 0) {
           ctx.save();
@@ -814,7 +800,6 @@
             ctx.lineTo(480 + Math.cos(ang) * 560, 270 + Math.sin(ang) * 560);
             ctx.stroke();
           }
-          // 六眼剪影
           for (const ex of [350, 610]) {
             ctx.fillStyle = "#e0f2fe";
             ctx.beginPath(); ctx.ellipse(ex, 120, 48, 22, 0, 0, Math.PI * 2); ctx.fill();
@@ -829,14 +814,12 @@
           ctx.fillStyle = "rgba(69, 10, 10, 0.36)";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-          // 伏魔御廚子上下牙齒邊框（呼應原作手勢圖）
           ctx.fillStyle = "#dc2626";
           for (let x = 30; x < canvas.width - 30; x += 38) {
             ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 30, 0); ctx.lineTo(x + 15, 28); ctx.closePath(); ctx.fill();
             ctx.beginPath(); ctx.moveTo(x, canvas.height); ctx.lineTo(x + 30, canvas.height); ctx.lineTo(x + 15, canvas.height - 28); ctx.closePath(); ctx.fill();
           }
 
-          // 自動斬擊線
           ctx.strokeStyle = "#fca5a5";
           ctx.lineWidth = 3;
           for (let s = 0; s < 4; s++) {
